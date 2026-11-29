@@ -166,8 +166,8 @@ describe("itemDataProcessing", () => {
     })
 
     it("bounds every samples query by the item's samples time range", async () => {
-        const samplesFrom = "2024-01-01 10:00:00.123456"
-        const samplesTo = "2024-01-01 10:05:00.654321"
+        const samplesFrom = "2024-01-01 10:00:00.123456+02"
+        const samplesTo = "2024-01-01 10:05:00.654321+02"
         configureSuccessfulProcessing({
             apdexSettings: { enabled: true, satisfyingThreshold: 100, toleratingThreshold: 500 },
             extraAggregations: true,
@@ -187,7 +187,8 @@ describe("itemDataProcessing", () => {
         expect(samplesQueries).toHaveLength(
             NON_CHART_SAMPLES_QUERIES + QUERIES_PER_INTERVAL * EXTRA_AGGREGATION_INTERVALS)
         samplesQueries.forEach(query => {
-            expect(query.text).toMatch(/timestamp BETWEEN \$\d+::timestamp AND \$\d+::timestamp/)
+            expect(query.text).toMatch(/timestamp BETWEEN \$\d+ AND \$\d+/)
+            expect(query.text).not.toMatch(/::timestamp/)
             expect(query.values).toEqual(expect.arrayContaining([samplesFrom, samplesTo]))
         })
     })

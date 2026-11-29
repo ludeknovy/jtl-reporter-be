@@ -88,7 +88,7 @@ export const getDownsampledRawData = (itemId: string, threshold: number, timeRan
                 FROM unnest((
                     SELECT lttb(timestamp, elapsed, $2)
                     FROM jtl.samples WHERE item_id = $1
-                    AND timestamp BETWEEN $3::timestamp AND $4::timestamp));`,
+                    AND timestamp BETWEEN $3 AND $4));`,
         values: [itemId, threshold, timeRange.from, timeRange.to],
     }
 }
@@ -328,7 +328,7 @@ export const aggLabelQuery = (item_id, timeRange: SamplesTimeRange) => {
       SUM(samples.bytes)::bigint as bytes_received_total
     FROM jtl.samples as samples
     WHERE item_id = $1
-    AND samples.timestamp BETWEEN $2::timestamp AND $3::timestamp
+    AND samples.timestamp BETWEEN $2 AND $3
     GROUP BY samples.label;`,
         values: [item_id, timeRange.from, timeRange.to],
     }
@@ -351,7 +351,7 @@ export const sutOverviewQuery = (item_id, timeRange: SamplesTimeRange) => {
       count(*) as total
     FROM jtl.samples as samples
     WHERE item_id = $1
-    AND samples.timestamp BETWEEN $2::timestamp AND $3::timestamp
+    AND samples.timestamp BETWEEN $2 AND $3
     GROUP BY samples.sut_hostname;`,
         values: [item_id, timeRange.from, timeRange.to],
     }
@@ -372,7 +372,7 @@ export const chartOverviewQuery = (interval, item_id, timeRange: SamplesTimeRang
       COUNT(*)::bigint as total
     FROM jtl.samples as samples
     WHERE item_id = $2
-    AND samples.timestamp BETWEEN $3::timestamp AND $4::timestamp
+    AND samples.timestamp BETWEEN $3 AND $4
     GROUP BY time;`,
         values: [interval, item_id, timeRange.from, timeRange.to],
     }
@@ -386,7 +386,7 @@ export const chartOverviewStatusCodesQuery = (interval, itemId, timeRange: Sampl
       count(samples.status_code)::int
     FROM jtl.samples as samples
     WHERE item_id = $2
-    AND samples.timestamp BETWEEN $3::timestamp AND $4::timestamp
+    AND samples.timestamp BETWEEN $3 AND $4
     AND status_code != '0'
     AND status_code != ''
     GROUP BY time, samples.status_code
@@ -416,7 +416,7 @@ export const charLabelQuery = (interval, item_id, timeRange: SamplesTimeRange) =
       COUNT(*)::bigint as total
     FROM jtl.samples as samples
     WHERE item_id = $2
-    AND samples.timestamp BETWEEN $3::timestamp AND $4::timestamp
+    AND samples.timestamp BETWEEN $3 AND $4
     GROUP BY time, samples.label;`,
         values: [interval, item_id, timeRange.from, timeRange.to],
     }
@@ -430,7 +430,7 @@ export const distributedThreadsQuery = (interval, item_id, timeRange: SamplesTim
       samples.hostname,
       AVG(samples.all_threads)::int as threads
     FROM jtl.samples samples WHERE item_id = $2
-    AND samples.timestamp BETWEEN $3::timestamp AND $4::timestamp
+    AND samples.timestamp BETWEEN $3 AND $4
     AND samples.response_message not like 'Number of samples in transaction%'
     GROUP BY time, samples.hostname
     ORDER BY time ASC;`,
@@ -445,7 +445,7 @@ export const threadsPerThreadGroup = (interval, itemId, timeRange: SamplesTimeRa
           samples.thread_name,
           AVG(samples.grp_threads)::int as threads
         FROM jtl.samples samples WHERE item_id = $2
-        AND samples.timestamp BETWEEN $3::timestamp AND $4::timestamp
+        AND samples.timestamp BETWEEN $3 AND $4
         AND samples.response_message not like 'Number of samples in transaction%'
         GROUP BY time, samples.thread_name
         ORDER BY time ASC;`,
@@ -585,7 +585,7 @@ export const responseCodeDistribution = (itemId, timeRange: SamplesTimeRange) =>
     return {
         text: `SELECT samples.label, samples.status_code, count(samples.status_code)::int FROM jtl.samples samples
     WHERE samples.item_id = $1
-    AND samples.timestamp BETWEEN $2::timestamp AND $3::timestamp
+    AND samples.timestamp BETWEEN $2 AND $3
     GROUP BY samples.label, samples.status_code;`,
         values: [itemId, timeRange.from, timeRange.to],
     }
@@ -596,7 +596,7 @@ export const responseMessageFailures = (itemId, timeRange: SamplesTimeRange) => 
         // eslint-disable-next-line max-len
         text: `SELECT samples.label, samples.status_code, samples.response_message, samples.failure_message, count(samples.response_message)::int FROM jtl.samples samples
     WHERE samples.item_id = $1 AND success is false
-    AND samples.timestamp BETWEEN $2::timestamp AND $3::timestamp
+    AND samples.timestamp BETWEEN $2 AND $3
     GROUP BY samples.label, samples.response_message, samples.status_code, samples.failure_message
     ORDER BY count DESC`,
         values: [itemId, timeRange.from, timeRange.to],
@@ -618,7 +618,7 @@ export const calculateApdexValues = (itemId, satisfyingThreshold, toleratingThre
      , count(*) FILTER (WHERE elapsed > $2 AND elapsed <= $3) AS toleration
      , label
         FROM jtl.samples where item_id = $1
-        AND timestamp BETWEEN $4::timestamp AND $5::timestamp
+        AND timestamp BETWEEN $4 AND $5
         GROUP BY label`,
         values: [itemId, satisfyingThreshold, toleratingThreshold, timeRange.from, timeRange.to],
     }
@@ -634,7 +634,7 @@ export const responseTimePerLabelHistogram = (itemId, timeRange: SamplesTimeRang
                      max(elapsed)                      as max
               FROM jtl.samples
               WHERE item_id = $1
-              AND timestamp BETWEEN $2::timestamp AND $3::timestamp
+              AND timestamp BETWEEN $2 AND $3
               GROUP BY label) x,
              LATERAL unnest(x.elapsed) as t_elapsed
         GROUP BY x.label;`,
@@ -691,7 +691,7 @@ export const findGroupedErrors = (itemId, timeRange: SamplesTimeRange) => {
         // eslint-disable-next-line max-len
         text: `SELECT status_code as "statusCode", response_message as "responseMessage", failure_message as "failureMessage", count(*) FROM jtl.samples
          WHERE item_id = $1
-         AND timestamp BETWEEN $2::timestamp AND $3::timestamp
+         AND timestamp BETWEEN $2 AND $3
          AND success is false
          AND (nullif(trim(status_code),'') is not null OR nullif(trim(failure_message),'')  is not null)
         GROUP BY failure_message, response_message, status_code
@@ -706,7 +706,7 @@ export const findTop5ErrorsByLabel = (itemId, timeRange: SamplesTimeRange) => {
         text: `SELECT * FROM(SELECT *, row_number () OVER (partition by label ORDER BY e.cnt DESC) as row_n FROM (SELECT label, status_code, response_message, failure_message, count(*) as cnt
 FROM jtl.samples s
 WHERE item_id = $1
-  AND timestamp BETWEEN $2::timestamp AND $3::timestamp
+  AND timestamp BETWEEN $2 AND $3
   AND success is false
   AND (nullif(trim(status_code),'')  is not null OR nullif(trim(failure_message),'')  is not null)
 GROUP BY label, status_code, response_message, failure_message) e) ae
