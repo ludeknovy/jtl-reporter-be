@@ -43,7 +43,7 @@ export const scenarioNotificationBodySchema = {
 
 export const updateScenarioSchema = {
     ...scenarioSchema,
-    analysisEnabled: Joi.boolean().required(),
+    analysisEnabled: Joi.boolean().optional(),
     zeroErrorToleranceEnabled: Joi.boolean().required(),
     minTestDuration: Joi.number().min(0).max(MAX_MIN_TEST_DURATION).required(),
     deleteSamples: Joi.boolean().required(),

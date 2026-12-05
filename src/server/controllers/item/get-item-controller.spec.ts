@@ -33,7 +33,7 @@ describe("getItemController", () => {
             // eslint-disable-next-line @typescript-eslint/naming-convention
             base_id: null,
             status: "1", hostname: null, reportStatus: "Ready", thresholds: {},
-            analysisEnabled: true, zeroErrorToleranceEnabled: true, topMetricsSettings: {}, name: null,
+            zeroErrorToleranceEnabled: true, topMetricsSettings: {}, name: null,
             // eslint-disable-next-line @typescript-eslint/no-magic-numbers
             scatter_plot_data: [[1679035520, 30], [1679035688, 20]],
         });
@@ -48,7 +48,6 @@ describe("getItemController", () => {
         expect(getMonitoringDataQuerySpy).toHaveBeenCalledTimes(1)
         expect(response.json).toHaveBeenCalledTimes(1)
         expect(response.json).toHaveBeenLastCalledWith({
-            analysisEnabled: true,
             baseId: null,
             environment: "environment",
             extraPlotData: {},

@@ -20,7 +20,6 @@ const wait = (timeout: number): Promise<void> => new Promise(resolve => setTimeo
 
 const scenarioSettings = (extraAggregations: boolean) => ({
   scenarioName: SCENARIO_NAME,
-  analysisEnabled: false,
   zeroErrorToleranceEnabled: false,
   deleteSamples: false,
   keepTestRunsPeriod: 0,

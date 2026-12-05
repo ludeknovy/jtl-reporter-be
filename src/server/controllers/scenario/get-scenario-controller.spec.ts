@@ -17,7 +17,6 @@ describe("getScenarioController", () => {
         const response = mockResponse()
         ;(db.oneOrNone as jest.Mock)
             .mockResolvedValueOnce({
-                analysis_enabled: true,
                 apdex_settings: { enabled: true },
                 delete_samples: false,
                 extra_aggregations: true,
@@ -41,7 +40,6 @@ describe("getScenarioController", () => {
 
         expect(response.status).toHaveBeenCalledWith(StatusCode.Ok)
         expect(response.json).toHaveBeenCalledWith({
-            analysisEnabled: true,
             apdexSettings: { enabled: true },
             baselineReport: "baseline-item",
             deleteSamples: false,
