@@ -11,7 +11,6 @@ export const getScenarioController = async (req: IGetUserAuthInfoRequest, res: R
     const baseline = await db.oneOrNone(getBaselineItem(projectName, scenarioName))
     res.status(StatusCode.Ok).json({
         name: scenario.name,
-        analysisEnabled: scenario.analysis_enabled,
         zeroErrorToleranceEnabled: scenario.zero_error_tolerance_enabled,
         minTestDuration: scenario.min_test_duration,
         deleteSamples: scenario.delete_samples,

@@ -20,7 +20,6 @@ describe("updateScenariosController", () => {
         throughput: 5,
         errorRate: 4,
       },
-      analysisEnabled: true,
       scenarioName: "test-scenario",
       minTestDuration: 3,
       deleteSamples: false,
@@ -52,7 +51,7 @@ describe("updateScenariosController", () => {
       response as unknown as Response)
     expect(response.send).toHaveBeenCalledTimes(1)
     expect(querySpy).toHaveBeenCalledWith("project", "test-scenario", "test-scenario",
-      body.analysisEnabled, body.thresholds, body.deleteSamples, body.zeroErrorToleranceEnabled,
+      body.thresholds, body.deleteSamples, body.zeroErrorToleranceEnabled,
       body.keepTestRunsPeriod, body.generateShareToken, JSON.stringify(body.labelFilterSettings),
       JSON.stringify(body.labelTrendChartSettings), body.extraAggregations, body.apdexSettings, body.minTestDuration)
     expect(response.send).toHaveBeenCalledTimes(1)

@@ -9,7 +9,6 @@ export const updateScenarioController = async (req: IGetUserAuthInfoRequest, res
     const { projectName, scenarioName } = req.params
     const {
         thresholds,
-        analysisEnabled,
         scenarioName: name,
         deleteSamples,
         generateShareToken,
@@ -22,7 +21,7 @@ export const updateScenarioController = async (req: IGetUserAuthInfoRequest, res
         minTestDuration,
     } = req.body
 
-    await db.none(updateScenario(projectName, scenarioName, name, analysisEnabled,
+    await db.none(updateScenario(projectName, scenarioName, name,
         thresholds, deleteSamples, zeroErrorToleranceEnabled, keepTestRunsPeriod,
         generateShareToken, JSON.stringify(labelFilterSettings), JSON.stringify(labelTrendChartSettings),
         extraAggregations, apdexSettings, minTestDuration))

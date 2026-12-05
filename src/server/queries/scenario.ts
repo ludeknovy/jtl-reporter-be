@@ -42,14 +42,14 @@ export const scenarioGenerateToken = (projectName, scenarioName) => {
 }
 
 
-export const updateScenario = (projectName, scenarioName, name, analysisEnabled, thresholds, deleteSamples, zeroErrorToleranceEnabled, keepTestRunPeriod, generateShareToken, labelFilterSettings, labelTrendChartSettings, extraAggregations, apdexSettings, minTestDuration) => {
+export const updateScenario = (projectName, scenarioName, name, thresholds, deleteSamples, zeroErrorToleranceEnabled, keepTestRunPeriod, generateShareToken, labelFilterSettings, labelTrendChartSettings, extraAggregations, apdexSettings, minTestDuration) => {
     return {
         text: `
     UPDATE jtl.scenario as s
-    SET name = $3, analysis_enabled=$4, threshold_enabled = $5, threshold_percentile = $6, threshold_throughput = $7, threshold_error_rate = $8, delete_samples = $9, zero_error_tolerance_enabled = $10, keep_test_runs_period = $11, generate_share_token = $12, label_filter_settings = $13, label_trend_chart_settings = $14, extra_aggregations = $15, apdex_settings = $16, min_test_duration = $17
+    SET name = $3, threshold_enabled = $4, threshold_percentile = $5, threshold_throughput = $6, threshold_error_rate = $7, delete_samples = $8, zero_error_tolerance_enabled = $9, keep_test_runs_period = $10, generate_share_token = $11, label_filter_settings = $12, label_trend_chart_settings = $13, extra_aggregations = $14, apdex_settings = $15, min_test_duration = $16
     WHERE s.name = $2
     AND s.project_id = (SELECT id FROM jtl.projects WHERE project_name = $1)`,
-        values: [projectName, scenarioName, name, analysisEnabled, thresholds.enabled, thresholds.percentile, thresholds.throughput, thresholds.errorRate, deleteSamples, zeroErrorToleranceEnabled, keepTestRunPeriod, generateShareToken, labelFilterSettings, labelTrendChartSettings, extraAggregations, apdexSettings, minTestDuration],
+        values: [projectName, scenarioName, name, thresholds.enabled, thresholds.percentile, thresholds.throughput, thresholds.errorRate, deleteSamples, zeroErrorToleranceEnabled, keepTestRunPeriod, generateShareToken, labelFilterSettings, labelTrendChartSettings, extraAggregations, apdexSettings, minTestDuration],
     }
 }
 
@@ -95,10 +95,10 @@ export const deleteScenario = (projectName, scenarioName) => {
 
 export const createNewScenario = (projectName, scenarioName, keepTestRunsPeriod = 0) => {
     return {
-        text: `INSERT INTO jtl.scenario(name, project_id, analysis_enabled, keep_test_runs_period) VALUES($2, (
+        text: `INSERT INTO jtl.scenario(name, project_id, keep_test_runs_period) VALUES($2, (
       SELECT id FROM jtl.projects WHERE project_name = $1
-    ), $3, $4)`,
-        values: [projectName, scenarioName, true, keepTestRunsPeriod],
+    ), $3)`,
+        values: [projectName, scenarioName, keepTestRunsPeriod],
     }
 }
 
@@ -113,7 +113,7 @@ export const findScenarios = projectName => {
 
 export const findScenariosData = (projectName) => {
     return {
-        text: `SELECT s.id as scenario_id, s.name, s.analysis_enabled, st.overview FROM jtl.item_stat st
+        text: `SELECT s.id as scenario_id, s.name, st.overview FROM jtl.item_stat st
     LEFT JOIN jtl.items as it ON it.id = st.item_id
     LEFT JOIN jtl.scenario as s ON s.id = it.scenario_id
     WHERE st.item_id IN (

@@ -117,7 +117,6 @@ describe("Scenario", () => {
                 .set(__tokenHeaderKey__, credentials.token)
                 .send({
                     scenarioName: "test-scenario",
-                    analysisEnabled: false,
                     zeroErrorToleranceEnabled: true,
                     deleteSamples: false,
                     keepTestRunsPeriod: 7,
@@ -157,7 +156,6 @@ describe("Scenario", () => {
                 .set(__tokenHeaderKey__, credentials.token)
                 .send({
                     scenarioName: "test-scenario",
-                    analysisEnabled: false,
                     zeroErrorToleranceEnabled: true,
                     deleteSamples: false,
                     minTestDuration: 5,
