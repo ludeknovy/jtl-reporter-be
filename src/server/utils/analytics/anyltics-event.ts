@@ -33,7 +33,7 @@ export class AnalyticsEvent {
         }
     }
 
-    private static async getInstanceId(): Promise<string> {
+    static async getInstanceId(): Promise<string> {
         if (INSTANCE_ID !== null) {
             return INSTANCE_ID
         }

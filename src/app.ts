@@ -13,7 +13,7 @@ import { config } from "./server/config"
 import { StatusCode } from "./server/utils/status-code"
 import { NextFunction, Request, Response } from "express"
 import { PgError } from "./server/errors/pgError"
-import { bree } from "./server/utils/scheduled-tasks/scheduler"
+import { bree, startScheduler } from "./server/utils/scheduled-tasks/scheduler"
 import helmet from "helmet"
 import { AnalyticsEvent } from "./server/utils/analytics/anyltics-event"
 
@@ -93,7 +93,7 @@ export class App {
         this.server = this.app.listen(PORT,
             () => {
                 logger.info("Express server listening on port " + PORT)
-                bree.start().then(() => {
+                startScheduler().then(() => {
 
                     logger.info("Bree scheduler was started")
                     if (process.env.OPT_OUT_ANALYTICS === "true") {
