@@ -2,6 +2,7 @@
 // eslint-disable-next-line max-len
 
 import * as pgp from "pg-promise"
+import { ReportStatus } from "./items.model"
 const pg = pgp()
 
 // eslint-disable-next-line max-len
@@ -457,6 +458,14 @@ export const updateItem = (itemId, reportStatus, startTime) => {
     return {
         text: "UPDATE jtl.items SET report_status = $2, start_time= $3 WHERE id = $1;",
         values: [itemId, reportStatus, startTime],
+    }
+}
+
+// Only an item that is still in progress can fail. A ready report keeps its status and data.
+export const setInProgressItemToError = (itemId: string) => {
+    return {
+        text: "UPDATE jtl.items SET report_status = $2, start_time = NULL WHERE id = $1 AND report_status = $3;",
+        values: [itemId, ReportStatus.Error, ReportStatus.InProgress],
     }
 }
 

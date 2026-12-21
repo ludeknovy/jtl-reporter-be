@@ -4,8 +4,7 @@ import { DataParsingException } from "../../../errors/data-parsing-exception"
 import { DataProcessingException } from "../../../errors/data-processing-exceptions"
 import { UnlinkingFileException } from "../../../errors/unlinking-file-exception"
 import { db } from "../../../../db/db"
-import { updateItem } from "../../../queries/items"
-import { ReportStatus } from "../../../queries/items.model"
+import { setInProgressItemToError } from "../../../queries/items"
 
 export const itemErrorHandler = async (itemId: string, processingError: Error) => {
     if (processingError instanceof DataStreamingToDatabaseException) {
@@ -26,7 +25,7 @@ export const itemErrorHandler = async (itemId: string, processingError: Error) =
 
     try {
         logger.info(`Trying to set item: ${itemId} to error state.`)
-        await db.none(updateItem(itemId, ReportStatus.Error, null))
+        await db.none(setInProgressItemToError(itemId))
     } catch(e) {
         logger.error(`It was not possible to set item ${itemId} to error state: ${e}`)
     }
