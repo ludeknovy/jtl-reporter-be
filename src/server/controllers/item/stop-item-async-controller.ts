@@ -9,6 +9,12 @@ import { StatusCode } from "../../utils/status-code"
 import { itemErrorHandler } from "./shared/item-error-handler"
 import { IGetUserAuthInfoRequest } from "../../middleware/request.model"
 
+const isItemInProgress = async (itemId: string): Promise<boolean> => {
+  const { reportStatus } = await db
+    .one("SELECT report_status as \"reportStatus\" FROM jtl.items WHERE id = $1", [itemId])
+  return reportStatus === ReportStatus.InProgress
+}
+
 export const stopItemAsyncController = async (req: IGetUserAuthInfoRequest, res: Response) => {
   const { projectName, scenarioName, itemId } = req.params
   const { status } = req.body
@@ -16,17 +22,22 @@ export const stopItemAsyncController = async (req: IGetUserAuthInfoRequest, res:
 
   logger.info(`Stopping async item: ${itemId}`)
   try {
-    const { reportStatus } = await db
-      .one("SELECT report_status as \"reportStatus\" FROM jtl.items WHERE id = $1", [itemId])
-
-    if (reportStatus !== ReportStatus.InProgress) {
+    if (!await isItemInProgress(itemId)) {
       logger.info(`Item: ${itemId} was already processed`)
       return
     }
-    await queueItemProcessing(() => itemDataProcessing({ itemId, projectName, scenarioName }))
-    if (status) {
-      await db.none(updateItemStatus(itemId, status))
-    }
+    await queueItemProcessing(async () => {
+      // A concurrent stop request can queue a second job for the same item. Check the status
+      // again, so that a job queued before the previous job finished does not process the item twice.
+      if (!await isItemInProgress(itemId)) {
+        logger.info(`Item: ${itemId} was processed while queued, skipping`)
+        return
+      }
+      await itemDataProcessing({ itemId, projectName, scenarioName })
+      if (status) {
+        await db.none(updateItemStatus(itemId, status))
+      }
+    })
   } catch(e) {
     logger.error(`Processing of item ${itemId} failed ${e}`)
     await itemErrorHandler(itemId, e)
