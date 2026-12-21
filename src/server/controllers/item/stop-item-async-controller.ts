@@ -9,10 +9,16 @@ import { StatusCode } from "../../utils/status-code"
 import { itemErrorHandler } from "./shared/item-error-handler"
 import { IGetUserAuthInfoRequest } from "../../middleware/request.model"
 
+// A deleted item has no row, so it is not in progress.
 const isItemInProgress = async (itemId: string): Promise<boolean> => {
-  const { reportStatus } = await db
-    .one("SELECT report_status as \"reportStatus\" FROM jtl.items WHERE id = $1", [itemId])
-  return reportStatus === ReportStatus.InProgress
+  const item = await db
+    .oneOrNone("SELECT report_status as \"reportStatus\" FROM jtl.items WHERE id = $1", [itemId])
+  return item?.reportStatus === ReportStatus.InProgress
+}
+
+const handleProcessingError = async (itemId: string, error: Error) => {
+  logger.error(`Processing of item ${itemId} failed ${error}`)
+  await itemErrorHandler(itemId, error)
 }
 
 export const stopItemAsyncController = async (req: IGetUserAuthInfoRequest, res: Response) => {
@@ -23,23 +29,28 @@ export const stopItemAsyncController = async (req: IGetUserAuthInfoRequest, res:
   logger.info(`Stopping async item: ${itemId}`)
   try {
     if (!await isItemInProgress(itemId)) {
-      logger.info(`Item: ${itemId} was already processed`)
+      logger.info(`Item: ${itemId} is not in progress, it was already processed or deleted`)
       return
     }
     await queueItemProcessing(async () => {
-      // A concurrent stop request can queue a second job for the same item. Check the status
-      // again, so that a job queued before the previous job finished does not process the item twice.
-      if (!await isItemInProgress(itemId)) {
-        logger.info(`Item: ${itemId} was processed while queued, skipping`)
-        return
-      }
-      await itemDataProcessing({ itemId, projectName, scenarioName })
-      if (status) {
-        await db.none(updateItemStatus(itemId, status))
+      // The error handling stays inside the queued job. The queue starts the next job
+      // only after the item is set to error, so that job cannot read a stale in_progress status.
+      try {
+        // A concurrent stop request can queue a second job for the same item. Check the status
+        // again, so that a job queued before the previous job finished does not process the item twice.
+        if (!await isItemInProgress(itemId)) {
+          logger.info(`Item: ${itemId} was processed or deleted while queued, skipping`)
+          return
+        }
+        await itemDataProcessing({ itemId, projectName, scenarioName })
+        if (status) {
+          await db.none(updateItemStatus(itemId, status))
+        }
+      } catch(e) {
+        await handleProcessingError(itemId, e)
       }
     })
   } catch(e) {
-    logger.error(`Processing of item ${itemId} failed ${e}`)
-    await itemErrorHandler(itemId, e)
+    await handleProcessingError(itemId, e)
   }
 }

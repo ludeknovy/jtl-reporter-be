@@ -7,7 +7,7 @@ import { itemErrorHandler } from "./shared/item-error-handler"
 import { stopItemAsyncController } from "./stop-item-async-controller"
 
 jest.mock("../../../db/db", () => ({
-    db: { one: jest.fn(), none: jest.fn() },
+    db: { oneOrNone: jest.fn(), none: jest.fn() },
 }))
 jest.mock("../../../logger")
 jest.mock("../../queries/items")
@@ -32,9 +32,12 @@ const makeResponse = (): Response => {
 
 const stopItem = (status?: string) => stopItemAsyncController(makeRequest(status) as any, makeResponse())
 
-const mockReportStatuses = (...statuses: ReportStatus[]) => {
-    statuses.forEach(reportStatus => (db.one as jest.Mock).mockResolvedValueOnce({ reportStatus }))
+const mockReportStatuses = (...statuses: Array<ReportStatus | null>) => {
+    statuses.forEach(reportStatus => (db.oneOrNone as jest.Mock)
+        .mockResolvedValueOnce(reportStatus ? { reportStatus } : null))
 }
+
+const waitForNextMacrotask = () => new Promise(resolve => setImmediate(resolve))
 
 describe("stopItemAsyncController", () => {
     beforeEach(() => {
@@ -61,7 +64,7 @@ describe("stopItemAsyncController", () => {
 
         await stopItem("0")
 
-        expect(db.one).toHaveBeenCalledTimes(1)
+        expect(db.oneOrNone).toHaveBeenCalledTimes(1)
         expect(itemDataProcessing).not.toHaveBeenCalled()
         expect(db.none).not.toHaveBeenCalled()
     })
@@ -71,7 +74,7 @@ describe("stopItemAsyncController", () => {
 
         await stopItem("0")
 
-        expect(db.one).toHaveBeenCalledTimes(STATUS_READS_PER_PROCESSED_STOP)
+        expect(db.oneOrNone).toHaveBeenCalledTimes(STATUS_READS_PER_PROCESSED_STOP)
         expect(itemDataProcessing).not.toHaveBeenCalled()
         expect(db.none).not.toHaveBeenCalled()
         expect(itemErrorHandler).not.toHaveBeenCalled()
@@ -79,7 +82,7 @@ describe("stopItemAsyncController", () => {
 
     it("processes the item only once for concurrent stop requests", async () => {
         let reportStatus = ReportStatus.InProgress
-        ;(db.one as jest.Mock).mockImplementation(() => Promise.resolve({ reportStatus }))
+        ;(db.oneOrNone as jest.Mock).mockImplementation(() => Promise.resolve({ reportStatus }))
         ;(itemDataProcessing as jest.Mock).mockImplementation(() => {
             reportStatus = ReportStatus.Ready
             return Promise.resolve()
@@ -89,6 +92,41 @@ describe("stopItemAsyncController", () => {
 
         expect(itemDataProcessing).toHaveBeenCalledTimes(1)
         expect(db.none).toHaveBeenCalledTimes(1)
+        expect(itemErrorHandler).not.toHaveBeenCalled()
+    })
+
+    it("starts the next queued job only after a failed job set the item to error", async () => {
+        let reportStatus = ReportStatus.InProgress
+        ;(db.oneOrNone as jest.Mock).mockImplementation(() => Promise.resolve({ reportStatus }))
+        ;(itemDataProcessing as jest.Mock).mockRejectedValue(new Error("processing failed"))
+        ;(itemErrorHandler as jest.Mock).mockImplementation(async () => {
+            // The status update in the error handler is a database call, so it takes time.
+            await waitForNextMacrotask()
+            reportStatus = ReportStatus.Error
+        })
+
+        await Promise.all([stopItem("0"), stopItem("0")])
+
+        expect(itemDataProcessing).toHaveBeenCalledTimes(1)
+        expect(itemErrorHandler).toHaveBeenCalledTimes(1)
+    })
+
+    it("skips a queued callback when the item was deleted while it was queued", async () => {
+        mockReportStatuses(ReportStatus.InProgress, null)
+
+        await stopItem("0")
+
+        expect(itemDataProcessing).not.toHaveBeenCalled()
+        expect(db.none).not.toHaveBeenCalled()
+        expect(itemErrorHandler).not.toHaveBeenCalled()
+    })
+
+    it("does not queue processing when the item does not exist", async () => {
+        mockReportStatuses(null)
+
+        await stopItem("0")
+
+        expect(itemDataProcessing).not.toHaveBeenCalled()
         expect(itemErrorHandler).not.toHaveBeenCalled()
     })
 
